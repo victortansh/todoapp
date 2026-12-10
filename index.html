@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>To-Do List</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #6b7280;
+    --border: #d9dde5;
+    --accent: #2563eb;
+    --high: #dc2626;
+    --medium: #d97706;
+    --low: #16a34a;
+    --overdue: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f141c;
+      --card: #171e29;
+      --text: #e6e9ef;
+      --muted: #94a0b4;
+      --border: #2a3444;
+      --accent: #60a5fa;
+      --high: #f87171;
+      --overdue: #f87171;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f141c;
+    --card: #171e29;
+    --text: #e6e9ef;
+    --muted: #94a0b4;
+    --border: #2a3444;
+    --accent: #60a5fa;
+    --high: #f87171;
+    --overdue: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.4;
+  }
+  main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+  h1 { margin: 0 0 16px; font-size: 1.6rem; }
+
+  form.add {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)) auto;
+    gap: 10px;
+    align-items: end;
+  }
+  label { display: flex; flex-direction: column; font-size: 0.8rem; color: var(--muted); gap: 4px; }
+  label.inline { flex-direction: row; align-items: center; gap: 6px; }
+  input, select, button {
+    font: inherit;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    min-width: 0;
+  }
+  input:focus, select:focus, button:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .error { color: var(--high); font-size: 0.85rem; margin-top: 8px; min-height: 1.1em; }
+
+  .banner {
+    background: var(--card);
+    border: 1px solid var(--overdue);
+    color: var(--overdue);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin: 16px 0 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  .toolbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin: 20px 0 8px; gap: 10px; flex-wrap: wrap;
+  }
+  .toolbar small { color: var(--muted); }
+  .tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tools select, .tools button { padding: 4px 8px; font-size: 0.85rem; cursor: pointer; }
+
+  ul#list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  li.item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 12px;
+    align-items: center;
+  }
+  li.item[data-priority="High"] { border-left-color: var(--high); }
+  li.item[data-priority="Medium"] { border-left-color: var(--medium); }
+  li.item[data-priority="Low"] { border-left-color: var(--low); }
+  /* Open high-priority tasks get a red frame and tint so they stand out. Completed ones keep the normal look. */
+  li.item[data-priority="High"]:not(.done) {
+    background: color-mix(in srgb, var(--high) 12%, var(--card));
+    border-color: var(--high);
+    border-left-color: var(--high);
+  }
+  li.item[data-priority="High"]:not(.done) .task { color: var(--high); }
+  li.item.done .task { text-decoration: line-through; color: var(--muted); }
+  .task { font-weight: 600; word-break: break-word; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+  .badge {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    font-size: 0.75rem; font-weight: 600; color: #fff;
+  }
+  .badge.High { background: var(--high); }
+  .badge.Medium { background: var(--medium); }
+  .badge.Low { background: var(--low); }
+  .overdue { color: var(--overdue); font-weight: 600; }
+  .completed-at { color: var(--low); }
+  .folder-edit { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .folder-edit input { flex: 1; min-width: 160px; }
+  .folder-edit button { padding: 6px 10px; cursor: pointer; font-size: 0.85rem; }
+  .actions { display: flex; gap: 6px; }
+  .actions button { padding: 6px 10px; cursor: pointer; font-size: 0.85rem; }
+  .actions button.del { color: var(--high); }
+  .empty { color: var(--muted); text-align: center; padding: 24px; background: var(--card); border: 1px dashed var(--border); border-radius: 8px; }
+
+  @media (max-width: 860px) {
+    form.add { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    form.add label:first-child, form.add button, form.add .error { grid-column: 1 / -1; }
+  }
+  @media (max-width: 640px) {
+    li.item { grid-template-columns: auto 1fr; }
+    .actions { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>To-Do List</h1>
+
+  <form class="add" id="addForm" novalidate>
+    <label>Task
+      <input id="task" type="text" placeholder="What needs doing?" maxlength="200" required>
+    </label>
+    <label>Dateline
+      <input id="dateline" type="date" required>
+    </label>
+    <label>Owner
+      <input id="owner" type="text" placeholder="Who is responsible?" maxlength="60" required>
+    </label>
+    <label>Folder
+      <input id="project" type="text" list="folderOptions" placeholder="Optional" maxlength="40">
+    </label>
+    <label>Priority
+      <select id="priority">
+        <option value="High">High</option>
+        <option value="Medium" selected>Medium</option>
+        <option value="Low">Low</option>
+      </select>
+    </label>
+    <datalist id="folderOptions"></datalist>
+    <button class="primary" type="submit">Add</button>
+    <div class="error" id="error" role="alert"></div>
+  </form>
+
+  <div class="banner" id="overdueBanner" role="status" hidden></div>
+
+  <div class="toolbar">
+    <small id="count"></small>
+    <div class="tools">
+      <label class="inline">Folder
+        <select id="folderFilter" aria-label="Filter by folder"></select>
+      </label>
+      <label class="inline">Theme
+        <select id="themeSelect" aria-label="Colour theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <button type="button" id="notifyBtn" hidden>Enable reminders</button>
+      <label class="inline">
+        <input type="checkbox" id="hideDone"> Hide completed
+      </label>
+    </div>
+  </div>
+
+  <ul id="list"></ul>
+  <div class="empty" id="empty" hidden>No tasks yet. Add one above.</div>
+</main>
+
+<script>
+  const STORAGE_KEY = "todo-app-tasks-v1";
+  const REMINDER_KEY = "todo-app-reminders-v1";
+  const THEME_KEY = "todo-app-theme-v1";
+  const PRIORITY_RANK = { High: 0, Medium: 1, Low: 2 };
+  const NO_FOLDER = "__none__"; // filter value meaning "tasks without a folder"
+
+  let tasks = loadTasks();
+  let renderedDay = todayKey(); // used to refresh overdue labels when midnight passes
+  let editingFolderId = null;   // id of the open task whose folder is being edited, or null
+
+  const els = {
+    form: document.getElementById("addForm"),
+    task: document.getElementById("task"),
+    dateline: document.getElementById("dateline"),
+    owner: document.getElementById("owner"),
+    project: document.getElementById("project"),
+    folderOptions: document.getElementById("folderOptions"),
+    priority: document.getElementById("priority"),
+    error: document.getElementById("error"),
+    banner: document.getElementById("overdueBanner"),
+    list: document.getElementById("list"),
+    empty: document.getElementById("empty"),
+    count: document.getElementById("count"),
+    folderFilter: document.getElementById("folderFilter"),
+    themeSelect: document.getElementById("themeSelect"),
+    notifyBtn: document.getElementById("notifyBtn"),
+    hideDone: document.getElementById("hideDone"),
+  };
+
+  // ---------- Storage (wrapped: may fail in private mode / blocked storage) ----------
+  function loadTasks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveTasks() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    } catch (e) {
+      els.error.textContent = "Could not save to this browser; changes last until you reload.";
+    }
+  }
+
+  // Reminder log: taskId -> "YYYY-MM-DD" of the last notification, so each task pings at most once a day.
+  function loadReminderLog() {
+    try {
+      return JSON.parse(localStorage.getItem(REMINDER_KEY)) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveReminderLog(log) {
+    try {
+      localStorage.setItem(REMINDER_KEY, JSON.stringify(log));
+    } catch (e) {
+      // Not saving only means a repeat notification after reload; nothing else depends on it.
+    }
+  }
+
+  // ---------- Business logic ----------
+  /**
+   * Comparator used to order the list.
+   * Rule: open tasks before completed ones, then by priority (High first),
+   * then by earliest dateline.
+   */
+  function compareTasks(a, b) {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    const byPriority = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+    if (byPriority !== 0) return byPriority;
+    return a.dateline < b.dateline ? -1 : a.dateline > b.dateline ? 1 : 0;
+  }
+
+  function isOverdue(task) {
+    if (!task.dateline || task.done) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const due = new Date(task.dateline + "T00:00:00");
+    return due < today;
+  }
+
+  // Folder is optional. Older saved tasks have no `project` field, so treat missing as "".
+  function folderOf(task) {
+    return (task.project || "").trim();
+  }
+
+  function folderNames() {
+    const names = new Set(tasks.map(folderOf).filter(Boolean));
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }
+
+  function todayKey() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+
+  function formatDate(iso) {
+    const d = new Date(iso + "T00:00:00");
+    return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  }
+
+  // completedAt is stored as an ISO (UTC) string and shown in the reader's local time.
+  function formatDateTime(iso) {
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+
+  function validate(data) {
+    if (!data.task) return "Task is required.";
+    if (!data.dateline) return "Dateline is required.";
+    if (!data.owner) return "Owner is required.";
+    if (!(data.priority in PRIORITY_RANK)) return "Pick a valid priority.";
+    return "";
+  }
+
+  // ---------- Actions ----------
+  function addTask(data) {
+    tasks.push({
+      id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
+      task: data.task,
+      dateline: data.dateline,
+      owner: data.owner,
+      priority: data.priority,
+      project: data.project,
+      done: false,
+      completedAt: null,
+    });
+    saveTasks();
+  }
+
+  function toggleTask(id) {
+    const t = tasks.find(x => x.id === id);
+    if (!t) return;
+    t.done = !t.done;
+    t.completedAt = t.done ? new Date().toISOString() : null;
+    saveTasks();
+    render();
+  }
+
+  function deleteTask(id) {
+    tasks = tasks.filter(x => x.id !== id);
+    saveTasks();
+    render();
+  }
+
+  // Only open tasks can change folder; completed tasks are history.
+  function startFolderEdit(id) {
+    editingFolderId = id;
+    render();
+  }
+
+  function setFolder(id, name) {
+    const t = tasks.find(x => x.id === id);
+    if (t) {
+      t.project = name.trim();
+      saveTasks();
+    }
+    editingFolderId = null;
+    render();
+  }
+
+  // ---------- Theme ----------
+  // "system" follows the OS setting (no data-theme attribute); "light" and "dark" force one.
+  function loadTheme() {
+    try {
+      const v = localStorage.getItem(THEME_KEY);
+      return v === "light" || v === "dark" ? v : "system";
+    } catch (e) {
+      return "system";
+    }
+  }
+
+  function applyTheme(pref) {
+    if (pref === "system") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = pref;
+    try {
+      localStorage.setItem(THEME_KEY, pref);
+    } catch (e) {
+      // The choice still applies for this page view; it just will not persist.
+    }
+  }
+
+  // ---------- Reminders ----------
+  /**
+   * Shows the overdue banner, updates the notification button, and fires a
+   * browser notification for each overdue task not yet reminded about today.
+   */
+  function checkReminders() {
+    const overdue = tasks.filter(isOverdue);
+
+    els.banner.hidden = overdue.length === 0;
+    els.banner.textContent = overdue.length
+      ? `${overdue.length} overdue task(s): ${overdue.map(t => t.task).join(", ")}`
+      : "";
+
+    const canNotify = "Notification" in window;
+    els.notifyBtn.hidden = !canNotify || Notification.permission !== "default";
+    if (!canNotify || Notification.permission !== "granted") return;
+
+    const today = todayKey();
+    const oldLog = loadReminderLog();
+    const newLog = {};
+    for (const t of overdue) {
+      newLog[t.id] = today;
+      if (oldLog[t.id] === today) continue; // already reminded today
+      new Notification("Task overdue", { body: `${t.task} (due ${formatDate(t.dateline)})` });
+    }
+    saveReminderLog(newLog); // also drops ids that are no longer overdue
+  }
+
+  // ---------- Rendering (builds DOM with textContent, so user input is never run as HTML) ----------
+  function refreshFolderControls() {
+    const names = folderNames();
+
+    const current = els.folderFilter.value;
+    els.folderFilter.replaceChildren(
+      new Option("All folders", ""),
+      new Option("No folder", NO_FOLDER),
+      ...names.map(n => new Option(n, n))
+    );
+    const valid = ["", NO_FOLDER, ...names];
+    els.folderFilter.value = valid.includes(current) ? current : "";
+
+    els.folderOptions.replaceChildren(...names.map(n => {
+      const o = document.createElement("option");
+      o.value = n;
+      return o;
+    }));
+  }
+
+  // Inline editor shown under an open task while its folder is being changed.
+  function buildFolderEditor(t) {
+    const wrap = document.createElement("div");
+    wrap.className = "folder-edit";
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.setAttribute("list", "folderOptions");
+    input.maxLength = 40;
+    input.placeholder = "Folder name (leave empty for none)";
+    input.value = folderOf(t);
+    input.setAttribute("aria-label", "Folder for this task");
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); setFolder(t.id, input.value); }
+      else if (e.key === "Escape") { editingFolderId = null; render(); }
+    });
+
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "primary";
+    save.textContent = "Save";
+    save.addEventListener("click", () => setFolder(t.id, input.value));
+
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => { editingFolderId = null; render(); });
+
+    wrap.append(input, save, cancel);
+    return wrap;
+  }
+
+  function render() {
+    renderedDay = todayKey();
+    refreshFolderControls();
+
+    const hide = els.hideDone.checked;
+    const folder = els.folderFilter.value;
+    const visible = tasks
+      .filter(t => !(hide && t.done))
+      .filter(t => folder === "" || (folder === NO_FOLDER ? folderOf(t) === "" : folderOf(t) === folder))
+      .slice()
+      .sort(compareTasks);
+
+    els.list.replaceChildren();
+
+    for (const t of visible) {
+      const li = document.createElement("li");
+      li.className = "item" + (t.done ? " done" : "");
+      li.dataset.priority = t.priority;
+
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = t.done;
+      check.setAttribute("aria-label", "Mark complete");
+      check.addEventListener("change", () => toggleTask(t.id));
+
+      const body = document.createElement("div");
+
+      const title = document.createElement("div");
+      title.className = "task";
+      title.textContent = t.task;
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+
+      const badge = document.createElement("span");
+      badge.className = "badge " + t.priority;
+      badge.textContent = t.priority;
+
+      const owner = document.createElement("span");
+      owner.textContent = "Owner: " + t.owner;
+
+      const due = document.createElement("span");
+      due.textContent = "Due: " + formatDate(t.dateline);
+      if (isOverdue(t)) {
+        due.classList.add("overdue");
+        due.textContent += " (overdue)";
+      }
+
+      meta.append(badge, owner, due);
+
+      if (folderOf(t)) {
+        const f = document.createElement("span");
+        f.textContent = "Folder: " + folderOf(t);
+        meta.append(f);
+      }
+
+      if (t.done && t.completedAt) {
+        const done = document.createElement("span");
+        done.className = "completed-at";
+        done.textContent = "Completed: " + formatDateTime(t.completedAt);
+        meta.append(done);
+      }
+
+      body.append(title, meta);
+      if (!t.done && editingFolderId === t.id) body.append(buildFolderEditor(t));
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      if (!t.done) {
+        const folderBtn = document.createElement("button");
+        folderBtn.type = "button";
+        folderBtn.textContent = "Folder";
+        folderBtn.addEventListener("click", () => startFolderEdit(t.id));
+        actions.append(folderBtn);
+      }
+      const del = document.createElement("button");
+      del.className = "del";
+      del.type = "button";
+      del.textContent = "Delete";
+      del.addEventListener("click", () => {
+        if (confirm(`Delete "${t.task}"?`)) deleteTask(t.id);
+      });
+      actions.append(del);
+
+      li.append(check, body, actions);
+      els.list.append(li);
+    }
+
+    const editor = els.list.querySelector(".folder-edit input");
+    if (editor) editor.focus();
+
+    els.empty.textContent = tasks.length ? "No tasks match this filter." : "No tasks yet. Add one above.";
+    els.empty.hidden = visible.length > 0;
+    const doneCount = tasks.filter(t => t.done).length;
+    els.count.textContent = `${tasks.length} task(s), ${doneCount} completed`;
+
+    checkReminders();
+  }
+
+  // ---------- Events ----------
+  els.form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const data = {
+      task: els.task.value.trim(),
+      dateline: els.dateline.value,
+      owner: els.owner.value.trim(),
+      project: els.project.value.trim(),
+      priority: els.priority.value,
+    };
+    const problem = validate(data);
+    if (problem) {
+      els.error.textContent = problem;
+      return;
+    }
+    els.error.textContent = "";
+    addTask(data);
+    els.form.reset();
+    els.priority.value = "Medium";
+    els.task.focus();
+    render();
+  });
+
+  els.hideDone.addEventListener("change", render);
+  els.folderFilter.addEventListener("change", render);
+  els.themeSelect.addEventListener("change", () => applyTheme(els.themeSelect.value));
+
+  els.notifyBtn.addEventListener("click", async () => {
+    await Notification.requestPermission();
+    checkReminders();
+  });
+
+  // Re-check overdue status every minute; re-render when the day changes so "(overdue)" labels update.
+  setInterval(() => {
+    if (todayKey() !== renderedDay) render();
+    else checkReminders();
+  }, 60 * 1000);
+
+  els.themeSelect.value = loadTheme();
+  applyTheme(els.themeSelect.value);
+  render();
+</script>
+</body>
+</html>
